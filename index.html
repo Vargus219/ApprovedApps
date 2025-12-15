@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Searchable Database</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .search-container {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .search-input {
+            flex: 1;
+            min-width: 250px;
+            padding: 12px 20px;
+            font-size: 16px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            transition: border-color 0.3s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            font-size: 16px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .stats {
+            padding: 15px 30px;
+            background: #e9ecef;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .stats-item {
+            font-size: 14px;
+            color: #495057;
+        }
+
+        .stats-item strong {
+            color: #212529;
+            font-size: 16px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px;
+            font-size: 18px;
+            color: #6c757d;
+        }
+
+        .error {
+            text-align: center;
+            padding: 60px;
+            color: #dc3545;
+            font-size: 18px;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            padding: 30px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+        }
+
+        th {
+            background: #f8f9fa;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #212529;
+            border-bottom: 2px solid #dee2e6;
+            cursor: pointer;
+            user-select: none;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        th:hover {
+            background: #e9ecef;
+        }
+
+        th.sortable::after {
+            content: ' ⇅';
+            opacity: 0.3;
+        }
+
+        th.sort-asc::after {
+            content: ' ↑';
+            opacity: 1;
+        }
+
+        th.sort-desc::after {
+            content: ' ↓';
+            opacity: 1;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #f1f3f5;
+        }
+
+        tr:hover {
+            background: #f8f9fa;
+        }
+
+        tr.highlight {
+            background: #fff3cd;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px;
+            color: #6c757d;
+            font-size: 18px;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .search-box {
+                flex-direction: column;
+            }
+
+            .search-input {
+                width: 100%;
+            }
+
+            .stats {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            table {
+                font-size: 14px;
+            }
+
+            th, td {
+                padding: 8px;
+            }
+        }
+
+        .column-filter {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+            flex-wrap: wrap;
+        }
+
+        .filter-select {
+            padding: 8px 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 6px;
+            font-size: 14px;
+            min-width: 150px;
+        }
+
+        .filter-select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 Searchable Database</h1>
+            <p>Search and filter your data in real-time</p>
+        </div>
+
+        <div class="search-container">
+            <div class="search-box">
+                <input
+                    type="text"
+                    id="searchInput"
+                    class="search-input"
+                    placeholder="Search across all columns..."
+                >
+                <button class="btn btn-primary" onclick="searchData()">Search</button>
+                <button class="btn btn-secondary" onclick="resetSearch()">Reset</button>
+            </div>
+            <div id="columnFilters" class="column-filter"></div>
+        </div>
+
+        <div class="stats" id="stats">
+            <div class="stats-item">
+                <strong id="totalRows">0</strong> total records
+            </div>
+            <div class="stats-item">
+                Showing <strong id="visibleRows">0</strong> records
+            </div>
+        </div>
+
+        <div id="loadingMessage" class="loading">
+            Loading data...
+        </div>
+
+        <div id="errorMessage" class="error" style="display: none;"></div>
+
+        <div class="table-container" id="tableContainer" style="display: none;">
+            <table id="dataTable">
+                <thead id="tableHead"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+
+        <div id="noResults" class="no-results" style="display: none;">
+            No results found. Try adjusting your search.
+        </div>
+    </div>
+
+    <script>
+        // Google Sheets CSV URL
+        const CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRSJyUeogGoFWTFd4kC6Dcelfee3mGHjy3XVrBtrhkIxt_oph2Qddbh14Au8EjMVQe2-CXjqBipVdtW/pub?output=csv';
+
+        let allData = [];
+        let filteredData = [];
+        let headers = [];
+        let sortColumn = -1;
+        let sortAscending = true;
+        let columnFilters = {};
+
+        // Parse CSV data
+        function parseCSV(csv) {
+            const lines = csv.split('\n');
+            const result = [];
+
+            for (let i = 0; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+
+                const row = [];
+                let currentCell = '';
+                let insideQuotes = false;
+
+                for (let j = 0; j < lines[i].length; j++) {
+                    const char = lines[i][j];
+                    const nextChar = lines[i][j + 1];
+
+                    if (char === '"') {
+                        if (insideQuotes && nextChar === '"') {
+                            currentCell += '"';
+                            j++;
+                        } else {
+                            insideQuotes = !insideQuotes;
+                        }
+                    } else if (char === ',' && !insideQuotes) {
+                        row.push(currentCell.trim());
+                        currentCell = '';
+                    } else {
+                        currentCell += char;
+                    }
+                }
+
+                row.push(currentCell.trim());
+                result.push(row);
+            }
+
+            return result;
+        }
+
+        // Fetch and load data
+        async function loadData() {
+            try {
+                const response = await fetch(CSV_URL);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const csvText = await response.text();
+                const parsedData = parseCSV(csvText);
+
+                if (parsedData.length === 0) {
+                    throw new Error('No data found in the spreadsheet');
+                }
+
+                headers = parsedData[0];
+                allData = parsedData.slice(1);
+                filteredData = [...allData];
+
+                createColumnFilters();
+                renderTable();
+                updateStats();
+
+                document.getElementById('loadingMessage').style.display = 'none';
+                document.getElementById('tableContainer').style.display = 'block';
+
+                // Enable real-time search
+                document.getElementById('searchInput').addEventListener('input', searchData);
+
+            } catch (error) {
+                console.error('Error loading data:', error);
+                document.getElementById('loadingMessage').style.display = 'none';
+                document.getElementById('errorMessage').textContent =
+                    'Error loading data: ' + error.message + '. The spreadsheet might not be publicly accessible.';
+                document.getElementById('errorMessage').style.display = 'block';
+            }
+        }
+
+        // Create column filters
+        function createColumnFilters() {
+            const filterContainer = document.getElementById('columnFilters');
+            filterContainer.innerHTML = '';
+
+            headers.forEach((header, index) => {
+                const uniqueValues = [...new Set(allData.map(row => row[index]))].filter(v => v);
+
+                if (uniqueValues.length > 1 && uniqueValues.length < 50) {
+                    const select = document.createElement('select');
+                    select.className = 'filter-select';
+                    select.innerHTML = `<option value="">All ${header}</option>`;
+
+                    uniqueValues.sort().forEach(value => {
+                        const option = document.createElement('option');
+                        option.value = value;
+                        option.textContent = value;
+                        select.appendChild(option);
+                    });
+
+                    select.addEventListener('change', (e) => {
+                        columnFilters[index] = e.target.value;
+                        applyFilters();
+                    });
+
+                    filterContainer.appendChild(select);
+                }
+            });
+        }
+
+        // Apply all filters
+        function applyFilters() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+
+            filteredData = allData.filter(row => {
+                // Apply column filters
+                for (let colIndex in columnFilters) {
+                    if (columnFilters[colIndex] && row[colIndex] !== columnFilters[colIndex]) {
+                        return false;
+                    }
+                }
+
+                // Apply search filter
+                if (searchTerm) {
+                    return row.some(cell =>
+                        cell && cell.toLowerCase().includes(searchTerm)
+                    );
+                }
+
+                return true;
+            });
+
+            renderTable();
+            updateStats();
+        }
+
+        // Search data
+        function searchData() {
+            applyFilters();
+        }
+
+        // Reset search
+        function resetSearch() {
+            document.getElementById('searchInput').value = '';
+            columnFilters = {};
+
+            // Reset all select filters
+            document.querySelectorAll('.filter-select').forEach(select => {
+                select.value = '';
+            });
+
+            filteredData = [...allData];
+            renderTable();
+            updateStats();
+        }
+
+        // Sort table
+        function sortTable(columnIndex) {
+            if (sortColumn === columnIndex) {
+                sortAscending = !sortAscending;
+            } else {
+                sortColumn = columnIndex;
+                sortAscending = true;
+            }
+
+            filteredData.sort((a, b) => {
+                let aVal = a[columnIndex] || '';
+                let bVal = b[columnIndex] || '';
+
+                // Try to parse as numbers
+                const aNum = parseFloat(aVal);
+                const bNum = parseFloat(bVal);
+
+                if (!isNaN(aNum) && !isNaN(bNum)) {
+                    return sortAscending ? aNum - bNum : bNum - aNum;
+                }
+
+                // String comparison
+                return sortAscending
+                    ? aVal.localeCompare(bVal)
+                    : bVal.localeCompare(aVal);
+            });
+
+            renderTable();
+        }
+
+        // Render table
+        function renderTable() {
+            const thead = document.getElementById('tableHead');
+            const tbody = document.getElementById('tableBody');
+
+            // Render headers
+            if (thead.children.length === 0) {
+                const headerRow = document.createElement('tr');
+                headers.forEach((header, index) => {
+                    const th = document.createElement('th');
+                    th.textContent = header;
+                    th.className = 'sortable';
+                    th.onclick = () => sortTable(index);
+                    headerRow.appendChild(th);
+                });
+                thead.appendChild(headerRow);
+            }
+
+            // Update sort indicators
+            const ths = thead.querySelectorAll('th');
+            ths.forEach((th, index) => {
+                th.className = 'sortable';
+                if (index === sortColumn) {
+                    th.className += sortAscending ? ' sort-asc' : ' sort-desc';
+                }
+            });
+
+            // Render body
+            tbody.innerHTML = '';
+
+            if (filteredData.length === 0) {
+                document.getElementById('tableContainer').style.display = 'none';
+                document.getElementById('noResults').style.display = 'block';
+                return;
+            }
+
+            document.getElementById('tableContainer').style.display = 'block';
+            document.getElementById('noResults').style.display = 'none';
+
+            filteredData.forEach(row => {
+                const tr = document.createElement('tr');
+                row.forEach(cell => {
+                    const td = document.createElement('td');
+                    td.textContent = cell || '';
+                    tr.appendChild(td);
+                });
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Update statistics
+        function updateStats() {
+            document.getElementById('totalRows').textContent = allData.length;
+            document.getElementById('visibleRows').textContent = filteredData.length;
+        }
+
+        // Load data on page load
+        loadData();
+    </script>
+</body>
+</html>
